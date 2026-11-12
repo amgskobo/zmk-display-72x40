@@ -47,8 +47,9 @@ ZMK_EVENT_IMPL(zmk_display_72x40_power_state_changed);
 #define D72X40_POWER_SYNC_FIRST_MS 1000
 #define D72X40_POWER_SYNC_RETRY_MS 1500
 
+/* One observation: 0 is unknown, 1 is off, and 2 is on external power.
+ * Both handlers run on the same low-priority queue. */
 static atomic_t d72x40_power_state;
-static atomic_t d72x40_power_known;
 static atomic_t d72x40_power_sync_left;
 
 static void d72x40_power_work_handler(struct k_work *work);
@@ -71,11 +72,10 @@ static void d72x40_power_work_handler(struct k_work *work) {
     ARG_UNUSED(work);
 
     bool powered = nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
+    const atomic_val_t state = powered ? 2 : 1;
 
-    if (atomic_get(&d72x40_power_known) == 0 ||
-        powered != (atomic_get(&d72x40_power_state) != 0)) {
-        atomic_set(&d72x40_power_known, 1);
-        atomic_set(&d72x40_power_state, powered ? 1 : 0);
+    if (atomic_get(&d72x40_power_state) != state) {
+        atomic_set(&d72x40_power_state, state);
         d72x40_power_report(powered);
     }
 
@@ -86,7 +86,8 @@ static void d72x40_power_work_handler(struct k_work *work) {
 static void d72x40_power_sync_handler(struct k_work *work) {
     ARG_UNUSED(work);
 
-    if (atomic_get(&d72x40_power_known) == 0) {
+    const atomic_val_t state = atomic_get(&d72x40_power_state);
+    if (state == 0) {
         return;
     }
 
@@ -100,7 +101,7 @@ static void d72x40_power_sync_handler(struct k_work *work) {
         return;
     }
 
-    d72x40_power_report(atomic_get(&d72x40_power_state) != 0);
+    d72x40_power_report(state == 2);
     if (left > 1) {
         k_work_schedule_for_queue(zmk_workqueue_lowprio_work_q(), &d72x40_power_sync_work,
                                   K_MSEC(D72X40_POWER_SYNC_RETRY_MS));

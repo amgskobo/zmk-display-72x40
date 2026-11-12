@@ -37,7 +37,7 @@ static void link(bool connected) {
  __ASSERT_NO_MSG(d72x40_power_listener(&event) == 0);
 }
 int main(void) {
- k_msleep(50); __ASSERT_NO_MSG(atomic_get(&d72x40_power_known) == 1);
+ k_msleep(50); __ASSERT_NO_MSG(atomic_get(&reports) == 1);
  link(false);
  atomic_set(&pause_read, 1);
  k_work_reschedule_for_queue(&k_sys_work_q, &d72x40_power_sync_work, K_NO_WAIT);

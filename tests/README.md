@@ -413,3 +413,23 @@ One binary runs three times and requires four ordered retries at the original
 unchanged prior source for a negative control; all three runs must fail the
 named `old callback erased reconnect retries` assertion. This does not establish
 physical split relay delivery or power measurement.
+
+The reporter encodes unknown/off/on in one atomic word. The same host fixture
+retains the first unknown report, stable on/off polls, both power edges,
+known-off reconnect reports and the reconnect-budget races. A stable poll must
+read that observation once. Run its named efficiency control in the prepared
+container with the unchanged prior source:
+
+```sh
+python3 tests/check_power_state.py --baseline-source ORIGINAL/src/display_72x40_power.c \
+  --output /absolute/new/power-state-control
+```
+
+The same current fixture must pass with current functions and fail specifically
+at `poll must use one encoded power-state observation` with the prior functions.
+It retains source/harness/binary hashes, compiler output and actual exits. A
+compile failure is not an accepted negative result. The kernel fixture checks
+that the initial report arrived before exercising its existing four timed
+retries; its readiness assertion uses the observable report count. Neither
+fixture proves physical power, I2C timing or split relay delivery. Derive static
+RAM and stack costs from matching ARM objects and linked firmware separately.

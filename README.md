@@ -226,6 +226,14 @@ also goes out four times over the first few seconds of a link. The repeats
 do not add panel bytes or redraw an identical status; event handling and
 status acquisition still occur.
 
+The reporter stores unknown, off and on in one atomic word, separate from its
+reconnect retry budget. The poll and retry handlers use the same low-priority
+queue. A first poll reports either power state; later polls report only a
+change. Reconnect still makes four attempts, after 1000 ms and then at 1500 ms
+intervals, and the default VBUS poll remains 2000 ms. This adds no heap
+allocation or worker stack. Measure actual current and relay delivery with the
+matching installed images; fewer state words or reads do not establish either.
+
 Both symbols default on where they can be: the reporter on an nRF split
 peripheral with `CONFIG_ZMK_SPLIT_RELAY_EVENT`, the central side wherever that
 relay exists. On upstream ZMK, which has no relay events, neither is built and

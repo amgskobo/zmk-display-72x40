@@ -39,9 +39,16 @@ static int reports;
 static struct zmk_display_72x40_power_state_changed last_report;
 static void (*during_budget_read)(void);
 static atomic_t d72x40_power_sync_left;
+static atomic_t d72x40_power_state;
+/* Only the unchanged prior source uses this separate validity word. */
+static atomic_t d72x40_power_known __attribute__((unused));
+static unsigned int power_observations;
 
 static atomic_val_t atomic_get(const atomic_t *target) {
     const atomic_val_t value = *target;
+    if (target == &d72x40_power_state || target == &d72x40_power_known) {
+        power_observations++;
+    }
     if (target == &d72x40_power_sync_left && during_budget_read) {
         void (*hook)(void) = during_budget_read;
         during_budget_read = NULL;
@@ -106,8 +113,6 @@ as_zmk_split_peripheral_status_changed(const zmk_event_t *eh) {
     return eh->kind == 1 ? (const void *)eh : NULL;
 }
 
-static atomic_t d72x40_power_state;
-static atomic_t d72x40_power_known;
 static atomic_t d72x40_power_sync_left;
 static void d72x40_power_work_handler(struct k_work *work);
 static void d72x40_power_sync_handler(struct k_work *work);
@@ -159,8 +164,11 @@ int main(void) {
     assert(reports == 1 && !last_report.powered &&
            last_report.source == ZMK_RELAY_EVENT_SOURCE_SELF);
     assert(d72x40_power_work.delay_ms == CONFIG_ZMK_DISPLAY_72X40_POWER_POLL_MS);
+    const unsigned int before_repeat = power_observations;
     run(&d72x40_power_work);
     assert(reports == 1);
+    assert(power_observations == before_repeat + 1 &&
+           "poll must use one encoded power-state observation");
     power_peripheral.vbus = true;
     run(&d72x40_power_work);
     assert(reports == 2 && last_report.powered);
@@ -183,6 +191,21 @@ int main(void) {
     const zmk_event_t other = {2};
     assert(d72x40_power_listener(&other) == ZMK_EV_EVENT_BUBBLE);
     test_reconnect_budget();
+
+    /* Falling edges and reconnect repeats retain an explicit known-off state. */
+    const int before_off = reports;
+    power_peripheral.vbus = false;
+    run(&d72x40_power_work);
+    assert(reports == before_off + 1 && !last_report.powered);
+    run(&d72x40_power_work);
+    assert(reports == before_off + 1);
+    link(true);
+    run(&d72x40_power_sync_work);
+    assert(reports == before_off + 2 && !last_report.powered);
+    link(false);
+    power_peripheral.vbus = true;
+    run(&d72x40_power_work);
+    assert(reports == before_off + 3 && last_report.powered);
     puts("display power reporter: PASS");
     return 0;
 }

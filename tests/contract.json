@@ -19,7 +19,11 @@
     },
     {
       "fixture": "tests/runtime/power_harness.c",
-      "asserts": "Blank/wake policy"
+      "asserts": "First unknown power report, stable on/off polling, both power edges, known-off reconnect reports; one encoded state read per stable poll; four reconnect attempts, disconnect cancellation, old-zero-snapshot reconnect and invalidated-positive-snapshot CAS races"
+    },
+    {
+      "fixture": "tests/check_power_state.py",
+      "asserts": "Same current host fixture against unchanged prior/current reporter functions; prior must compile and fail the exact single-observation assertion, current must finish all power scenarios; retain source/harness/binary hashes and raw commands/exits"
     },
     {
       "fixture": "tests/runtime/settings_harness.c",
